@@ -28,22 +28,29 @@ class VolumeBuilder3D:
         original_thickness: float,
         reorient: str = "none",
         res_label: str = None,
+        input_folder: str = "padded",
+        output_folder: str = "stacking",
+        desc: str = None,
     ):
 
         self.bids_root = Path(bids_root).resolve()
         self.original_thickness = original_thickness
         self.reorient = reorient
         self.res_label = res_label
+        self.input_folder = input_folder
+        self.output_folder = output_folder
+        self.desc = desc.strip() if desc else None
+
 
         if self.res_label is None:
             raise ValueError("res_label is required")
 
         self.preproc_root = (
-            self.bids_root / "derivatives" / "2D" / "padded"
+            self.bids_root / "derivatives" / "2D" / self.input_folder
         )
 
         self.stacking_root = (
-            self.bids_root / "derivatives" / "3D" / "stacking"
+            self.bids_root / "derivatives" / "3D" / self.output_folder
         )
 
         self.stacking_root.mkdir(
@@ -67,9 +74,10 @@ class VolumeBuilder3D:
 
         output_dir.mkdir(parents=True, exist_ok=True)
 
+        desc_entity = f"_desc-{self.desc}" if self.desc else ""
         return (
             output_dir
-            / f"{subject_dir.name}_{channel}_res-{res_label}_volume.nii.gz"
+            / f"{subject_dir.name}_{channel}_res-{res_label}{desc_entity}_volume.nii.gz"
         )
 
     @staticmethod
@@ -606,6 +614,24 @@ if __name__ == "__main__":
         default=200
     )
 
+    parser.add_argument(
+        "-input",
+        default="padded",
+        help="Input folder name under derivatives/2D (default: padded)"
+    )
+
+    parser.add_argument(
+        "-output",
+        default="stacking",
+        help="Output folder name under derivatives/3D (default: stacking)"
+    )
+
+    parser.add_argument(
+        "-desc",
+        default=None,
+        help="Optional BIDS desc label added to the output filename (e.g. custom)"
+    )
+
     args = parser.parse_args()
 
     print("\nRunning VolumeBuilder3D...")
@@ -615,6 +641,9 @@ if __name__ == "__main__":
         original_thickness=args.original_thickness,
         reorient=args.reorient,
         res_label=args.res,
+        input_folder=args.input,
+        output_folder=args.output,
+        desc=args.desc,
     )
 
     builder.build_all_volumes()

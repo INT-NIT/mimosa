@@ -15,7 +15,6 @@ from core.bids.czi_reader import MimosaReader
 from core.bids import bids_manager as bm
 from core.bids import bids_metadata as bmeta
 
-
 def parse_slice_indices(value):
     """Parse comma/semicolon-separated slice indices."""
     if value is None:
@@ -106,11 +105,42 @@ def main():
         ),
     )
 
+    parser.add_argument(
+        "-norm", nargs=4, type=float, default=None,
+        metavar=("IN_LOW", "IN_HIGH", "OUT_LOW", "OUT_HIGH"),
+        help=(
+            "Affine percentile normalization: input percentiles (0-100) mapped "
+            "to output intensity percentages (0-100), e.g. -norm 10 90 30 70."
+        ),
+    )
+    parser.add_argument(
+        "-datatype", choices=("int8", "int16", "uint16", "float32"),
+        default=None,
+        help="Output pixel datatype: int8, int16/uint16 (16-bit unsigned), float32.",
+    )
+    parser.add_argument(
+        "-desc", type=str, default="downsampled",
+        help="Name of the output derivative folder and BIDS desc label (default: downsampled).",
+    )
+
     args = parser.parse_args()
+    if not args.desc or not args.desc.isalnum():
+        parser.error("-desc must be a non-empty alphanumeric label (letters and digits only)")
 
     only_slices = parse_slice_indices(args.only_slices)
     if args.delete_content and only_slices is None:
         parser.error("-delete requires -only_slices to avoid zeroing every slice")
+
+    if args.norm is not None:
+        in_low, in_high, out_low, out_high = args.norm
+        if not (0 <= in_low < in_high <= 100):
+            parser.error("-norm input percentiles must satisfy 0 <= low < high <= 100")
+        if not (0 <= out_low <= 100 and 0 <= out_high <= 100):
+            parser.error("-norm output percentages must be between 0 and 100")
+        if out_low == out_high:
+            parser.error("-norm output low and high must be different")
+    # Normalization defaults to 8-bit output unless a datatype is explicitly set.
+    datatype = args.datatype or ("int8" if args.norm is not None else None)
 
     output_format = args.output_format.lower().strip()
     if output_format not in ("tif", "nii", "both"):
@@ -133,6 +163,11 @@ def main():
     res_label = {exponent: f"{exponent}x" for exponent in downsampling_factor}
     print("Exported resolutions:", ", ".join(res_label.values()))
     print("Reduction method    : zoom (ZEN pyramid)")
+    print("Output description :", args.desc)
+    if args.norm is not None:
+        print("Normalization       :", args.norm)
+    if datatype is not None:
+        print("Output datatype    :", datatype)
     if args.delete_content:
         print("DELETE CONTENT      : selected slices will be written as zeros")
         print("Selected slices     :", ", ".join(map(str, sorted(only_slices))))
@@ -142,6 +177,12 @@ def main():
         yaml_path=args.yaml,
         output_format=output_format,
     )
+
+    print("DEBUG bids_root_path:", repr(bids_root_path))
+    print("DEBUG cwd:", os.getcwd())
+    print("DEBUG BIDS_ROOT env:", repr(os.environ.get("BIDS_ROOT")))
+
+
     cfg = bmeta.load_metadata_config(args.yaml)
     bmeta.update_yaml_with_slices(args.yaml)
     cfg = bmeta.load_metadata_config(args.yaml)
@@ -279,6 +320,9 @@ def main():
                     reorient=args.reorient,
                     only_slices=only_slices,
                     delete_content=args.delete_content,
+                    norm=args.norm,
+                    datatype=datatype,
+                    desc=args.desc,
                 )
 
         except Exception as exc:
@@ -291,7 +335,7 @@ def main():
             for ses_id in sorted(session_dates)
         ]
         bmeta.write_subject_sessions_tsv(
-            os.path.join(bids_root_path, "derivatives", "2D", "downsampled"),
+            os.path.join(bids_root_path, "derivatives", "2D", args.desc),
             sub,
             rows,
         )
