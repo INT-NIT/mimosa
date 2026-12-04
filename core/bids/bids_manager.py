@@ -4,6 +4,7 @@ import re
 import glob
 import shutil 
 from core.bids import bids_metadata as bmeta
+import numpy as np
 SESSION_ORDER_BY_ROOT = {}
 
 class BIDSSession:
@@ -250,3 +251,53 @@ def get_derivative_folder(bids_root_path: str, bids_info: dict, res_label) -> st
     )
     os.makedirs(folder_path, exist_ok=True)
     return folder_path
+
+def get_histology_volume_path(
+    bids_root: str,
+    subject: str,
+    channel: str = "C0",
+    resolution: str = "8x",
+) -> Path:
+    """Return the path to an existing stacked histology volume."""
+    subject_label = f"sub-{subject.removeprefix('sub-')}"
+
+    volume_dir = (
+        Path.Path(bids_root).expanduser().resolve()
+        / "derivatives" / "3D" / "stacking"
+        / subject_label / "micr" / f"res-{resolution}"
+    )
+    filename = f"{subject_label}_{channel}_res-{resolution}_volume.nii.gz"
+    volume_path = volume_dir / filename
+
+    if not volume_path.is_file():
+        raise FileNotFoundError(f"Histology volume not found: {volume_path}")
+
+    return volume_path
+
+def save_initial_transforms(
+    bids_root,
+    subject,
+    forward_matrix,
+    inverse_matrix,
+):
+    """Save the forward and inverse FLIRT matrices."""
+    subject_label = f"sub-{subject.removeprefix('sub-')}"
+
+    output_dir = (
+        Path.Path(bids_root).expanduser().resolve()
+        / "derivatives" / "3D" / "registration"
+        / subject_label / "transfo" / "initial"
+    )
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    forward_path = output_dir / (
+        f"{subject_label}_histo2mriStereo.mat"
+    )
+    inverse_path = output_dir / (
+        f"{subject_label}_mriStereo2histo.mat"
+    )
+
+    np.savetxt(forward_path, forward_matrix, fmt="%.12f")
+    np.savetxt(inverse_path, inverse_matrix, fmt="%.12f")
+
+    return forward_path, inverse_path
