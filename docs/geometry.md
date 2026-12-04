@@ -172,31 +172,44 @@ flips (no resampling). The result is written to both the SForm and the QForm.
 
 ## Registration spaces and grids
 
-Registration uses a manually identified histology point `p` (physical mm)
-that should coincide with the stereotaxic MRI origin. The initial physical
-translation is `t = -p`; it does not estimate rotation or scale.
+A **coordinate system** (reference frame) defines where a point is located in
+physical space, using coordinates in millimeters. A **voxel grid** describes
+how an image samples that space: its dimensions, voxel sizes, orientation and
+position. Two images can therefore use the same coordinate system while having
+different voxel grids, for example if one has been cropped or resampled.
+
+Registration starts from a histology point `p` that corresponds to the
+stereotaxic MRI origin. The translation `t = -p` brings that point to MRI zero;
+rotation and scale are not estimated at this stage.
 
 ```text
-Original histology -- forward transform --> stereo histology (header update)
-Original MRI ------ inverse transform ---> MRI on original histology grid
+Original histology -- forward transform --> MRI stereotaxic coordinate system
+Original MRI ------ inverse transform ---> original histology coordinate system
 ```
 
-These are two branches, not successive transformations of one image. The
-forward transform updates the histology SForm/QForm without interpolating the
-voxel array. The inverse resamples MRI intensities with trilinear interpolation.
-Masks use nearest neighbour. A matrix saved in FLIRT coordinates depends on the
-source and reference image geometries; it is not directly a NIfTI header affine.
+The first branch updates the histology SForm/QForm to change the physical
+position assigned to its voxels, while keeping their intensity values. The
+second branch places the MRI in the histology coordinate system and resamples
+it on the histology voxel grid, so corresponding sections can be compared.
+Trilinear interpolation estimates MRI intensities between input voxels; nearest
+neighbour preserves the discrete labels when resampling masks.
 
-Within registration outputs, `space-native` denotes the **original histology
-grid**, not the native MRI grid. `space-stereo` denotes placement in the MRI
-stereotaxic space; it does not imply the same voxel grid as the MRI. `res-8x`
-is a resolution label inherited from stacking, not an 8 mm voxel size.
+The saved FLIRT matrix depends on the source and reference image geometries.
+The MRI mask is therefore first resampled onto the input MRI grid, allowing
+the same inverse matrix to be applied to both. A FLIRT transformation matrix
+must be converted before using it as a NIfTI header affine.
 
-Slice preparation uses `--swap` to put the section-normal axis last before
-splitting along Z. For `x,z,y`, original X/Z form each slice and original Y
-indexes the stack. The rigid 2D step translates/rotates within that plane;
-it does not move a section to a different position in the stack. Reconstruction
-restores the original axis order and merges along the original stack axis.
+In registration outputs, `space-native` identifies the **original histology
+coordinate system**; the MRI, masks and corrected histology are sampled on the
+original histology grid. `space-stereo` identifies the MRI stereotaxic coordinate
+system, but does not imply identical voxel grids. Also, `res-8x` is the sampling
+label inherited from stacking, not an 8 mm voxel size.
+
+For slice preparation, `--swap=x,z,y` places the original Y stack direction
+along Z, leaving the original X/Z plane in each section. The rigid 2D step
+then translates and rotates within that plane, without moving a section to a
+different stack position. Finally, reconstruction restores the original axis
+order and merges along the original stack axis.
 
 See [initial alignment](05_initial_alignment.md) and
 [rigid 2D registration](08_rigid_2d_registration.md) for commands and outputs.

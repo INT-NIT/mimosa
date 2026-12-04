@@ -1,8 +1,9 @@
 # Initial alignment (histology and subject MRI)
 
-Places a stacked histology volume relative to the same animal's stereotaxic
-MRI using one manually identified point. This estimates a translation, not
-an automatic rotation, scaling or deformable registration.
+To compare histology with the same animal's MRI, this step first establishes
+a shared anatomical position. The user identifies the histology point matching
+the stereotaxic MRI origin; the code then calculates the translation between
+the two coordinate systems. Rotation, scale and local shape are not adjusted.
 
 ## Inputs
 
@@ -16,14 +17,26 @@ an automatic rotation, scaling or deformable registration.
 ## Algorithm
 
 ```text
-Selected histology point -> translation to MRI origin -> two FLIRT matrices
+Selected histology point -> translation to MRI origin -> two FLIRT matrices :
   forward -> update histology SForm/QForm; keep the voxel array
   inverse -> resample MRI and its brain mask onto the ORIGINAL histology grid
 ```
 
-The mask is first resampled onto the input MRI grid so the same inverse FLIRT
-matrix can be used. Intensities use trilinear interpolation; masks use nearest
-neighbour. The stereo histology copies are not inputs to the following steps.
+The MRI mask may cover the same brain but have different voxel dimensions or
+image boundaries from the MRI. The code therefore first represents the mask
+on the MRI's voxel grid (the arrangement of its voxels). Because the saved
+inverse FLIRT matrix was calculated for that MRI geometry, it can then be
+applied to both the MRI and this matching mask.
+
+Moving an image onto a new grid requires assigning values to new voxel
+positions. For MRI intensities, trilinear interpolation combines neighbouring
+values to estimate the signal at those positions. For a binary mask, nearest
+neighbour instead copies an existing value, keeping labels at 0 or 1.
+
+The following steps use the original histology and the MRI/mask brought into
+its coordinate system and voxel grid. This lets corresponding sections be
+compared directly. The stereo histology copies provide the other representation:
+histology positioned in the MRI coordinate system.
 
 ## Command
 
@@ -68,14 +81,13 @@ anat/sub-02_ses-01_space-native_res-8x_desc-T2wBrain_mask.nii.gz
 ```
 
 The session is taken from the MRI filename when present. Here `space-native`
-means the **original histology grid**. Existing outputs can be overwritten;
-this step does not create JSON sidecars.
+identifies the **original histology coordinate system**. The MRI and mask are
+also sampled on its voxel grid, so their voxel positions correspond to those
+of the original histology. By contrast, `space-stereo` identifies the MRI's
+stereotaxic coordinate system.
 
-## Quality control
-
-In FSLeyes, compare original C0 with the MRI on its grid. Check corresponding
-sections and left/right orientation, then inspect the resampled brain mask.
-Check the stereo histology copy against the original stereotaxic MRI separately.
+The script saves these NIfTI images and transformation matrices without JSON
+sidecars. Running it again with the same output names replaces existing files.
 
 Details: [registration geometry](geometry.md#registration-spaces-and-grids).
 Next: [histology masking](06_histology_masking.md).

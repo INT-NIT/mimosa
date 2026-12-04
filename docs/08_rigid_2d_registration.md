@@ -1,16 +1,18 @@
 # Rigid 2D registration and volume reconstruction
 
-Registers each histology mask slice to the corresponding MRI mask slice with
-FLIRT `-2D` (in-plane translation and rotation). Applies that transformation to
-C0 and the requested channels, then reconstructs their 3D volumes.
-This step does not estimate scaling, shearing or nonlinear deformation.
+To align corresponding sections, this step compares each histology mask slice
+with the MRI brain mask slice at the same stack position. FLIRT `-2D` estimates
+the in-plane translation and rotation, which are then applied to C0 and the
+other requested channels before rebuilding their 3D volumes. Because the model
+is rigid, it preserves each section's size and shape.
 
 ## Inputs
 
-Matching numbered histology and mask slices from
-[slice preparation](07_prepare_registration_slices.md). C0 must be available
-even when only another channel is requested. MRI intensity slices are useful
-for visual checks, but the fitting itself uses the two **masks**.
+Use the matching numbered histology and mask slices from
+[slice preparation](07_prepare_registration_slices.md). C0 must remain available
+even when only another channel is requested, because its geometry is used as
+the histology reference. The transformation is estimated from the two **masks**,
+rather than from the MRI and fluorescence intensity values.
 
 ## Algorithm
 
@@ -22,10 +24,17 @@ Histology mask slice -> fit to MRI mask slice -> one FLIRT matrix
                          restore axis order -> merge into 3D
 ```
 
-If either mask is empty, the matrix is identity and the initial placement is
-kept. Other channels reuse the C0 geometry and the same matrix; they are not
-registered independently. Image intensities are resampled with trilinear
-interpolation.
+If either mask is empty, there is no outline to match, so the script keeps
+the initial placement by saving an identity matrix. Otherwise, it estimates
+one transformation and applies it to all channels sharing the C0 geometry.
+Using the same transformation preserves the spatial correspondence between
+channels.
+
+After translation or rotation, an output voxel may correspond to a position
+between input voxels. Trilinear interpolation therefore combines neighbouring
+intensities to estimate the signal there. This is appropriate for intensity
+images, whereas nearest neighbour is used when resampling binary masks to
+preserve their discrete labels.
 
 ## Command
 
@@ -65,16 +74,14 @@ work/ses-01/res-8x/rigid2D/registered/C0/            (also other channels)
 work/ses-01/res-8x/rigid2D/restored/C0/              (also other channels)
 ```
 
-`space-native` refers to the original histology grid. Matrices and working
-slices are retained; no JSON sidecars are generated. Existing run folders or
-final volumes cause an error. To compare runs, choose a new alphanumeric
-`--desc`, for example `rigid2Dtest`; spelling and case affect the paths.
+The reconstructed volumes keep the original histology coordinate system and
+voxel grid, identified here by `space-native`. Within that space, their tissue
+has been moved to match the MRI sections. Matrices and working slices are also
+retained to record each section's transformation and intermediate results;
+no JSON sidecars are generated.
 
-## Quality control
-
-Overlay registered C0 with the MRI on the histology grid. Inspect several
-sections, internal landmarks and continuity in orthogonal views. Display the
-MRI mask transparently; contour agreement alone does not establish accuracy.
-Do not treat the original, untransformed Otsu mask as a registered mask.
+Existing run folders or final volumes cause an error. For another run, choose
+a new alphanumeric `--desc`, such as `rigid2Dtest`, to keep the results separate.
+Spelling and case affect the paths.
 
 Details: [registration geometry](geometry.md#registration-spaces-and-grids).

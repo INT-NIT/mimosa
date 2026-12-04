@@ -1,17 +1,21 @@
 # Prepare slices for 2D registration
 
-Reorders each input volume with the same axis permutation, then splits it
-along its new Z axis. This produces matching single-slice files for histology,
-MRI and their masks; no registration is calculated here.
+The next step works on one histological section at a time. To prepare matching
+sections, this script first reorders the axes of every input volume in the same
+way, placing the stack direction along Z. It then splits along Z to produce
+one file per section for histology, MRI and their masks. This prepares the
+images without calculating an alignment.
 
 ## Inputs
 
 - Original stacked C0 and requested histology channels.
-- MRI and MRI brain mask on the original histology grid, from
-  [initial alignment](05_initial_alignment.md).
+- MRI and MRI brain mask in the original histology coordinate system and on
+  its voxel grid, from [initial alignment](05_initial_alignment.md).
 - The [histology mask](06_histology_masking.md), usually from C0.
 
-All inputs must share C0's shape and affine and use millimeters.
+All inputs must share C0's dimensions and voxel-to-physical-coordinate matrix
+(affine), with coordinates in millimeters. This ensures that splitting at the
+same index selects the same physical plane in every volume.
 
 ## Command
 
@@ -44,10 +48,11 @@ python 3D/registration/mimosa_prepare_slices.py \
 
 ## Understanding the options
 
-`--swap=x,z,y` makes original Y the new Z axis, so each output slice contains
-the original X/Z plane. Use it when the histology is stacked along Y; it is
-not a universal orientation setting. Use the **same value** in the next step.
-The session folder is inferred from the resampled MRI filename.
+For a volume stacked along Y, `--swap=x,z,y` places that stack direction along
+the new Z axis. As a result, each extracted section contains the original X/Z
+plane. Choose the permutation for your own stack direction, then pass the
+**same value** to registration so it can restore the original axis order when
+rebuilding the volume. The session folder comes from the resampled MRI filename.
 
 ## Output
 
@@ -56,15 +61,12 @@ derivatives/3D/registration/sub-02/work/ses-01/res-8x/split/
   histology-C0/   histology-C1/   histology-mask/   mri/   mri-mask/
 ```
 
-Each folder contains `slice_0000.nii.gz`, `slice_0001.nii.gz`, etc. These
-indices refer to volume positions, not original CZI chunk identifiers.
-Reordered 3D volumes are temporary and deleted; the slice files are retained.
-Existing output slice folders cause an error rather than being overwritten.
-
-## Quality control
-
-Inspect matching slice numbers across histology, MRI and masks. Confirm the
-section plane and anatomical correspondence before estimating transformations.
+Each folder contains `slice_0000.nii.gz`, `slice_0001.nii.gz`, etc., allowing
+the next step to pair files by their number. These numbers represent positions
+in the volume, not original CZI chunk identifiers. Once splitting is complete,
+the temporary reordered volumes are deleted because only the slice files are
+needed for registration. Existing slice folders cause an error to avoid mixing
+two preparations.
 
 Details: [registration geometry](geometry.md#registration-spaces-and-grids).
 Next: [rigid 2D registration](08_rigid_2d_registration.md).

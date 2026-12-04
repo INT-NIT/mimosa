@@ -48,8 +48,7 @@ The registration scripts additionally require **FSL** (`flirt`, `fslswapdim`,
 `fslsplit`, `fslmerge`) and the Python packages `fslpy`, `nibabel`, `numpy` and
 `scikit-image`. FSL must be configured in the active environment, including
 `FSLDIR` and `FSLOUTPUTTYPE=NIFTI_GZ`; installing `fslpy` alone does not install
-FSL. The current rigid 2D workflow does not require ANTs. FSLeyes can be used
-for visual quality control.
+FSL. The current rigid 2D workflow does not require ANTs.
 
 # The output is a BIDS dataset
 
@@ -96,6 +95,51 @@ they currently do not write JSON sidecars.
 
 
 
+
+### Registration output layout
+
+Registration extends the existing `derivatives/3D/` folder alongside stacking.
+The example below uses `sub-02`, `ses-01`, C0/C1 and the default descriptions.
+This is the layout implemented by MIMOSA, including its project-specific folders.
+
+```text
+derivatives/3D/
+├── stacking/
+│   └── sub-02/micr/res-8x/          # original stacked C0 and C1 volumes
+└── registration/
+    └── sub-02/
+        ├── anat/                   # MRI and MRI brain masks
+        │   ├── sub-02_ses-01_space-native_res-8x_T2w.nii.gz
+        │   ├── sub-02_ses-01_space-stereo_desc-T2wBrain_mask.nii.gz
+        │   └── sub-02_ses-01_space-native_res-8x_desc-T2wBrain_mask.nii.gz
+        ├── micr/                   # histology volumes and histology mask
+        │   ├── sub-02_stain-C0_space-stereo_res-8x_FLUO.nii.gz
+        │   ├── sub-02_stain-C0_space-native_res-8x_desc-otsu_mask.nii.gz
+        │   └── sub-02_ses-01_stain-C0_space-native_res-8x_desc-rigid2D_FLUO.nii.gz
+        ├── transfo/                # saved FLIRT matrices
+        │   ├── initial/
+        │   │   ├── sub-02_histo2mriStereo.mat
+        │   │   └── sub-02_mriStereo2histo.mat
+        │   └── slice2d/ses-01/res-8x/rigid2D/
+        │       └── slice_0000.mat   # one matrix for each section
+        └── work/ses-01/res-8x/      # intermediate slice images
+            ├── split/
+            │   ├── histology-C0/
+            │   ├── histology-C1/
+            │   ├── histology-mask/
+            │   ├── mri/
+            │   └── mri-mask/
+            └── rigid2D/
+                ├── registered/    # C0/ and C1/: transformed slices
+                └── restored/      # C0/ and C1/: original axis order restored
+```
+
+In `micr/`, the stereo and registered volumes shown for C0 also exist for C1
+when requested. The Otsu mask is generated from C0. In filenames,
+`space-native` refers to the original histology coordinate system; images
+resampled for registration also use its voxel grid. `space-stereo` refers to
+the MRI stereotaxic coordinate system. The distinction between a coordinate
+system and a voxel grid is explained in [Geometry](docs/geometry.md#registration-spaces-and-grids).
 
 ## How to use ?
 
@@ -158,8 +202,8 @@ Run these steps after stacking. Examples use `sub-02`, channels C0/C1 and
 
 1. [**Initial alignment**](docs/05_initial_alignment.md) — position histology
    relative to the stereotaxic MRI and resample MRI/mask onto the histology grid.
-2. [**Histology masking**](docs/06_histology_masking.md) — create and inspect
-   the C0 Otsu mask.
+2. [**Histology masking**](docs/06_histology_masking.md) — separate foreground
+   from background in C0 using an automatically selected intensity threshold.
 3. [**Prepare slices**](docs/07_prepare_registration_slices.md) — reorder and
    split matching volumes and masks.
 4. [**Rigid 2D registration**](docs/08_rigid_2d_registration.md) — estimate
