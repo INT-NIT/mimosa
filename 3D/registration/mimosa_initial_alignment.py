@@ -50,7 +50,7 @@ def parse_arguments():
         metavar=("X", "Y", "Z"),
         required=True,
     )
-    parser.add_argument("--desc", required=True , default="T2wBrain")
+    parser.add_argument("--desc", default="T2wBrain")
     return parser.parse_args()
 
 if __name__ == "__main__":

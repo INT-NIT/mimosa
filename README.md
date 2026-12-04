@@ -42,6 +42,15 @@ conda activate mimosa_dev
 ```
 
 
+### Registration prerequisites
+
+The registration scripts additionally require **FSL** (`flirt`, `fslswapdim`,
+`fslsplit`, `fslmerge`) and the Python packages `fslpy`, `nibabel`, `numpy` and
+`scikit-image`. FSL must be configured in the active environment, including
+`FSLDIR` and `FSLOUTPUTTYPE=NIFTI_GZ`; installing `fslpy` alone does not install
+FSL. The current rigid 2D workflow does not require ANTs. FSLeyes can be used
+for visual quality control.
+
 # The output is a BIDS dataset
 
 MIMOSA does not just produce image files: it builds an organized **BIDS**
@@ -79,8 +88,10 @@ sub-Una_ses-01_sample-slide1_chunk-67_stain-C0_res-8x_desc-downsampled_FLUO.nii.
 subject  session   sample      slice      stain  resolution  method    modality
 ```
 
-You do not build this layout by hand. You describe your inputs once in a small
-YAML file, and the scripts create the folders, the names, and the metadata.
+You do not build this layout by hand. The conversion workflow uses a YAML
+file to describe the acquisitions. The registration scripts take their inputs
+from command-line arguments and create their output folders and filenames;
+they currently do not write JSON sidecars.
 
 
 
@@ -88,14 +99,17 @@ YAML file, and the scripts create the folders, the names, and the metadata.
 
 ## How to use ?
 
-This repository provides a complete pipeline that takes the original `.czi`
-microscopy slides and processes them up to a stacked 3D reconstruction. The
-workflow runs in three stages:
+This repository processes original `.czi` microscopy slides into 3D volumes
+and supports their initial alignment and rigid slice-wise registration to a
+subject MRI. Follow these stages:
+
 1. **Configuration** — describe your subjects and slices in `metadata.yml`
 2. **Conversion** — convert the original `.czi` slides, either to a global
    overview image or to individual per-scene images
 3. **Padding** — align every 2D slice of a subject to a common shape
 4. **Stacking** — stack the padded 2D slices into a 3D reconstruction
+5. **Registration** — prepare the MRI and masks, register corresponding slices
+   and reconstruct the corrected histology volumes
 
 Follow the stages in order. Each one below links to a detailed page with the
 exact command, arguments and expected inputs/outputs.
@@ -104,8 +118,8 @@ exact command, arguments and expected inputs/outputs.
 ### 1. Configuration
 
 [**Configuration: `metadata.yml`**](docs/00_configuration.md) — declare your
-subjects, selected metadata, their `.czi` folders and their slices. **Every command in the pipeline
-reads this file**, so fill it before running any stage.
+subjects, selected metadata, their `.czi` folders and their slices. Fill this
+before conversion. Registration uses command-line arguments rather than this YAML.
 
 ---
 
@@ -137,6 +151,26 @@ separately. This is the output used by the rest of the pipeline.
 
 ---
 
+### 5. Registration to subject MRI
+
+Run these steps after stacking. Examples use `sub-02`, channels C0/C1 and
+`res-8x`; adapt the MRI paths and manually identified point to your animal.
+
+1. [**Initial alignment**](docs/05_initial_alignment.md) — position histology
+   relative to the stereotaxic MRI and resample MRI/mask onto the histology grid.
+2. [**Histology masking**](docs/06_histology_masking.md) — create and inspect
+   the C0 Otsu mask.
+3. [**Prepare slices**](docs/07_prepare_registration_slices.md) — reorder and
+   split matching volumes and masks.
+4. [**Rigid 2D registration**](docs/08_rigid_2d_registration.md) — estimate
+   one transform per mask pair, apply it to the channels and rebuild volumes.
+
+The current implementation uses an existing MRI brain mask. Atlas-to-MRI
+registration and affine/nonlinear histology refinement are not included here.
+Outputs follow MIMOSA's layout under `derivatives/3D/registration/`.
+
+---
+
 ### Utilities & geometry
 
 Extra scripts (creation of 2D slice / 3D positions table of correspondances, slice finder) and the explanation of the
@@ -148,7 +182,8 @@ coordinate system (SForm, `reorient`, physical Z) are documented separately:
 # Pipeline overview
 
 Each brain is a stack of histological sections. The pipeline converts them,
-places each one correctly in physical space, and can rebuild a 3D volume.
+places each one in physical space, rebuilds a 3D volume and can register its
+sections to the same animal's MRI.
 
 **note: we did not fully follow the BIDS convention.** BIDS says the
 `derivatives` must be produced from the `raw` data. In our dataset the `raw`
@@ -175,6 +210,17 @@ OME-TIF `raw`.
                                                                      ▼
                                                               3D volume
                                                               (derivatives)
+                                                                     │
+                                   subject MRI + brain mask ──────────┤
+                                                                     ▼
+                                                            initial alignment
+                                                                     │
+                                                          Otsu mask + splitting
+                                                                     │
+                                                         rigid 2D registration
+                                                                     ▼
+                                                        corrected histology volumes
+                                                        (derivatives/3D/registration)
 ```
 
 In the diagram, the OME-TIF `raw` is only an overview of the data. The actual

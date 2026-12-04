@@ -32,7 +32,7 @@ def main():
     parser.add_argument("--channels", nargs="+", default=["C0"])
     parser.add_argument("--resolution", default="8x")
     parser.add_argument("--swap", required=True)
-    parser.add_argument("--desc", required=True,default="rigid2D")
+    parser.add_argument("--desc", default="rigid2D")
     args = parser.parse_args()
 
     channels = list(dict.fromkeys(args.channels))

@@ -1,7 +1,8 @@
 # Configuration: the `metadata.yml` file
 
-Every command reads a `metadata.yml` that declares your subjects and where their
-`.czi` files live. Minimal shape:
+The conversion workflow reads a `metadata.yml` that declares your subjects and
+where their `.czi` files live. The [registration workflow](05_initial_alignment.md)
+uses command-line arguments instead. Minimal YAML shape:
 
 ```yaml
 samples:

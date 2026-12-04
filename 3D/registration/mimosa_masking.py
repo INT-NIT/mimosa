@@ -24,7 +24,7 @@ def main():
     parser.add_argument("--subject", required=True)
     parser.add_argument("--channel", default="C0")
     parser.add_argument("--resolution", default="8x")
-    parser.add_argument("--desc", required=True, default="otsu")
+    parser.add_argument("--desc", default="otsu")
     args = parser.parse_args()
 
     volume_path = get_histology_volume_path(

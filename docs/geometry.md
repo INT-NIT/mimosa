@@ -169,3 +169,34 @@ flips (no resampling). The result is written to both the SForm and the QForm.
 
 > Note: at the 2D conversion step, `-reorient` rewrites only the SForm matrix,
 > not the pixels. The actual voxel-array reorientation happens here, at stacking.
+
+## Registration spaces and grids
+
+Registration uses a manually identified histology point `p` (physical mm)
+that should coincide with the stereotaxic MRI origin. The initial physical
+translation is `t = -p`; it does not estimate rotation or scale.
+
+```text
+Original histology -- forward transform --> stereo histology (header update)
+Original MRI ------ inverse transform ---> MRI on original histology grid
+```
+
+These are two branches, not successive transformations of one image. The
+forward transform updates the histology SForm/QForm without interpolating the
+voxel array. The inverse resamples MRI intensities with trilinear interpolation.
+Masks use nearest neighbour. A matrix saved in FLIRT coordinates depends on the
+source and reference image geometries; it is not directly a NIfTI header affine.
+
+Within registration outputs, `space-native` denotes the **original histology
+grid**, not the native MRI grid. `space-stereo` denotes placement in the MRI
+stereotaxic space; it does not imply the same voxel grid as the MRI. `res-8x`
+is a resolution label inherited from stacking, not an 8 mm voxel size.
+
+Slice preparation uses `--swap` to put the section-normal axis last before
+splitting along Z. For `x,z,y`, original X/Z form each slice and original Y
+indexes the stack. The rigid 2D step translates/rotates within that plane;
+it does not move a section to a different position in the stack. Reconstruction
+restores the original axis order and merges along the original stack axis.
+
+See [initial alignment](05_initial_alignment.md) and
+[rigid 2D registration](08_rigid_2d_registration.md) for commands and outputs.

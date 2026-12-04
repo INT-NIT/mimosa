@@ -52,3 +52,5 @@ python 3D/mimosa_stacking_2D_2_3D.py \
 How the volume affine is derived from a reference slice, why it stays centered
 on zero whatever the reference, and how reorientation is applied are explained
 in [geometry.md](geometry.md#3d-volume-affine-matrix).
+
+Next: [initial histology-to-MRI alignment](05_initial_alignment.md).
